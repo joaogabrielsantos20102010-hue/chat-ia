@@ -39,22 +39,9 @@
     display: grid; place-items: center; font-size: 16px;
   }
   .icon-btn:active { transform: scale(.94); }
-  .login-btn {
-    background: linear-gradient(135deg,#7c5cff,#22d3ee); border: 0;
-    border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 13px;
-    cursor: pointer; color: #fff;
-  }
-  .model-row {
-    display: flex; gap: 8px; align-items: center;
-    padding: 8px 12px; background: rgba(14,17,27,.75);
-    border-bottom: 1px solid rgba(255,255,255,.06);
-  }
-  .model-row label { font-size: 12px; color: #8b93a7; }
-  select {
-    flex: 1; min-width: 0;
-    background: rgba(255,255,255,.07); color: #e9ecf5;
-    border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
-    padding: 8px 10px; font: inherit; font-size: 13px; outline: none;
+  .badge {
+    font-size: 11px; color: #7ee2c0; background: rgba(34,211,238,.12);
+    border: 1px solid rgba(34,211,238,.25); border-radius: 999px; padding: 5px 9px;
   }
   #chat {
     flex: 1; overflow-y: auto; padding: 16px 12px 8px;
@@ -109,9 +96,7 @@
     background: rgba(14,17,27,.92);
     border-top: 1px solid rgba(255,255,255,.08);
   }
-  .composer {
-    display: flex; gap: 8px; align-items: flex-end;
-  }
+  .composer { display: flex; gap: 8px; align-items: flex-end; }
   #input {
     flex: 1; resize: none; max-height: 130px; min-height: 44px;
     background: rgba(255,255,255,.07); color: #e9ecf5;
@@ -137,23 +122,11 @@
 <body>
 <header>
   <div class="logo">✦</div>
-  <div class="title">Chat IA<small>feito com Puter.js</small></div>
+  <div class="title">Chat IA<small>sem login, sem chave</small></div>
   <div class="grow"></div>
-  <button class="login-btn" id="loginBtn" style="display:none">Entrar</button>
+  <span class="badge">grátis</span>
   <button class="icon-btn" id="newBtn" title="Nova conversa">✚</button>
 </header>
-
-<div class="model-row">
-  <label for="model">Modelo</label>
-  <select id="model">
-    <option value="gpt-6-luna" selected>GPT 6 Luna (rapido)</option>
-    <option value="gpt-6.1-sol">GPT 6.1 Sol</option>
-    <option value="gpt-6.3-astra">GPT 6.3 Astra</option>
-    <option value="gemini-3.5-flash-lite">Gemini Flash Lite</option>
-    <option value="claude-sonnet-5-5">Claude Sonnet</option>
-    <option value="deepseek-chat">DeepSeek</option>
-  </select>
-</div>
 
 <main id="chat"></main>
 
@@ -164,31 +137,27 @@
   </div>
 </footer>
 
-<script src="https://js.puter.com/v2/"></script>
 <script>
 (() => {
+  const API = 'https://text.pollinations.ai/openai';
+  const MODEL = 'openai';
   const chatEl = document.getElementById('chat');
   const inputEl = document.getElementById('input');
   const sendEl = document.getElementById('send');
-  const modelEl = document.getElementById('model');
-  const loginBtn = document.getElementById('loginBtn');
   const newBtn = document.getElementById('newBtn');
 
   const SYS = { role: 'system', content: 'Voce e um assistente util e amigavel. Responda em portugues do Brasil, claro e direto.' };
   let history = [];
   let busy = false;
 
-  const KEY = 'puter_chat_v1';
+  const KEY = 'chat_ia_v2';
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ history, model: modelEl.value })); } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify(history.slice(-40))); } catch (e) {}
   }
   function load() {
     try {
-      const d = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (d) {
-        if (Array.isArray(d.history)) history = d.history;
-        if (d.model) modelEl.value = d.model;
-      }
+      const d = JSON.parse(localStorage.getItem(KEY) || '[]');
+      if (Array.isArray(d)) history = d;
     } catch (e) {}
   }
 
@@ -220,7 +189,7 @@
     w.innerHTML = `
       <div class="logo" style="margin:0 auto;width:52px;height:52px;font-size:26px;border-radius:16px">✦</div>
       <h1>Oi! No que posso ajudar?</h1>
-      <p>Chat com IA de verdade, sem chave de API. Escolha um modelo em cima.</p>
+      <p>Chat com IA de graca, sem conta e sem chave de API.</p>
       <div class="chips">
         <button class="chip">Me conta uma curiosidade</button>
         <button class="chip">Resolve uma conta</button>
@@ -267,14 +236,31 @@
     }
   }
 
+  async function ask(msgs) {
+    const body = { model: MODEL, messages: msgs, stream: true };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (res.status === 429 || res.status === 503) {
+        await new Promise(r => setTimeout(r, 4000));
+        continue;
+      }
+      if (!res.ok) {
+        const t = await res.text().catch(() => '');
+        throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 120));
+      }
+      return res;
+    }
+    throw new Error('ocupado agora, tenta de novo em uns segundos');
+  }
+
   async function send() {
     if (busy) return;
     const text = inputEl.value.trim();
     if (!text) return;
-    if (typeof puter === 'undefined') {
-      addErr('Nao carregou o Puter.js. Confira a internet.');
-      return;
-    }
     inputEl.value = '';
     autosize();
     addMsg('user', text);
@@ -290,59 +276,54 @@
     let acc = '';
     try {
       const msgs = [SYS, ...history];
-      const resp = await puter.ai.chat(msgs, { model: modelEl.value, stream: true });
-      for await (const part of resp) {
-        const t = part && (part.text || (part.message && part.message.content)) || '';
-        if (t) {
-          acc += typeof t === 'string' ? t : (Array.isArray(t) ? t.map(x => x.text || '').join('') : '');
-          bubble.innerHTML = fmt(acc);
-          chatEl.scrollTop = chatEl.scrollHeight;
+      const res = await ask(msgs);
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      if (ctype.includes('event-stream') && res.body) {
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop();
+          for (const line of lines) {
+            const l = line.trim();
+            if (!l.startsWith('data:')) continue;
+            const data = l.slice(5).trim();
+            if (!data || data === '[DONE]') continue;
+            try {
+              const j = JSON.parse(data);
+              const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+              if (delta) {
+                acc += delta;
+                bubble.innerHTML = fmt(acc);
+                chatEl.scrollTop = chatEl.scrollHeight;
+              }
+            } catch (e) {}
+          }
         }
+      } else {
+        const j = await res.json();
+        acc = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        bubble.innerHTML = fmt(acc);
       }
-      if (!acc.trim()) throw new Error('Resposta vazia');
+      if (!acc.trim()) throw new Error('resposta vazia');
       bubble.classList.remove('typing');
       history.push({ role: 'assistant', content: acc });
       save();
-      refreshLogin();
     } catch (err) {
       bubble.closest('.msg').remove();
-      const msg = (err && (err.message || err.error && (err.error.message || err.error))) || String(err);
-      const low = String(msg).toLowerCase();
-      if (/auth|sign|login|permission|401|403|account/.test(low)) {
-        addErr('Esse modelo pede login. Toca em Entrar (ou tente outro modelo).');
-        loginBtn.style.display = '';
-        refreshLogin();
-      } else {
-        history.pop();
-        addErr('Nao deu: ' + String(msg).slice(0, 180));
-      }
+      history.pop();
       save();
+      addErr('Nao deu: ' + String((err && err.message) || err).slice(0, 180));
     } finally {
       busy = false;
       sendEl.disabled = false;
       inputEl.focus();
     }
   }
-
-  async function refreshLogin() {
-    try {
-      if (typeof puter !== 'undefined' && puter.auth) {
-        const signed = await puter.auth.isSignedIn();
-        loginBtn.style.display = signed ? 'none' : '';
-        if (signed) {
-          try { const u = await puter.auth.getUser(); if (u && u.username) loginBtn.textContent = u.username; } catch (e) {}
-        }
-      } else {
-        loginBtn.style.display = '';
-      }
-    } catch (e) { loginBtn.style.display = ''; }
-  }
-  loginBtn.addEventListener('click', async () => {
-    try {
-      await puter.auth.signIn();
-      refreshLogin();
-    } catch (e) { addErr('Nao deu para entrar'); }
-  });
 
   function autosize() {
     inputEl.style.height = 'auto';
@@ -356,7 +337,6 @@
     }
   });
   sendEl.addEventListener('click', send);
-  modelEl.addEventListener('change', save);
   newBtn.addEventListener('click', () => {
     if (busy) return;
     history = [];
@@ -366,7 +346,6 @@
 
   load();
   renderAll();
-  refreshLogin();
   window.__app = { get history() { return history; }, send };
 })();
 </script>
