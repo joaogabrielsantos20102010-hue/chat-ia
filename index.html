@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<title>Chat IA</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #0b0d14;
+    color: #e9ecf5;
+    display: flex; flex-direction: column;
+    height: 100dvh; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px;
+    background: rgba(14,17,27,.92);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(10px);
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .logo {
+    width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
+    background: linear-gradient(135deg,#7c5cff,#22d3ee);
+    display: grid; place-items: center; font-size: 18px;
+    box-shadow: 0 4px 18px rgba(124,92,255,.45);
+  }
+  .title { font-weight: 700; font-size: 16px; letter-spacing: .2px; }
+  .title small { display: block; font-weight: 500; font-size: 11px; color: #8b93a7; }
+  .grow { flex: 1; }
+  button { font: inherit; color: inherit; }
+  .icon-btn {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px; width: 36px; height: 36px; cursor: pointer;
+    display: grid; place-items: center; font-size: 16px;
+  }
+  .icon-btn:active { transform: scale(.94); }
+  .login-btn {
+    background: linear-gradient(135deg,#7c5cff,#22d3ee); border: 0;
+    border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 13px;
+    cursor: pointer; color: #fff;
+  }
+  .model-row {
+    display: flex; gap: 8px; align-items: center;
+    padding: 8px 12px; background: rgba(14,17,27,.75);
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .model-row label { font-size: 12px; color: #8b93a7; }
+  select {
+    flex: 1; min-width: 0;
+    background: rgba(255,255,255,.07); color: #e9ecf5;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+    padding: 8px 10px; font: inherit; font-size: 13px; outline: none;
+  }
+  #chat {
+    flex: 1; overflow-y: auto; padding: 16px 12px 8px;
+    display: flex; flex-direction: column; gap: 12px;
+    scroll-behavior: smooth;
+  }
+  .msg { display: flex; gap: 8px; max-width: 100%; }
+  .msg.user { justify-content: flex-end; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 8px; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 14px;
+    background: linear-gradient(135deg,#7c5cff,#22d3ee);
+  }
+  .bubble {
+    max-width: 82%; padding: 10px 13px; border-radius: 16px;
+    font-size: 15px; line-height: 1.5; white-space: pre-wrap;
+    word-wrap: break-word; overflow-wrap: anywhere;
+  }
+  .msg.user .bubble {
+    background: linear-gradient(135deg,#5b44d6,#4a63e0); color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.ai .bubble {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08);
+    border-bottom-left-radius: 4px;
+  }
+  .bubble code {
+    background: rgba(0,0,0,.35); padding: 1px 5px; border-radius: 5px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em;
+  }
+  .bubble pre {
+    background: rgba(0,0,0,.45); padding: 10px; border-radius: 10px;
+    overflow-x: auto; margin: 8px 0;
+  }
+  .bubble pre code { background: none; padding: 0; }
+  .bubble strong { color: #fff; }
+  .typing::after { content: "\25AE"; animation: blink 1s steps(2) infinite; color: #22d3ee; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .welcome {
+    margin: auto; text-align: center; max-width: 320px; padding: 20px;
+  }
+  .welcome h1 { font-size: 24px; margin: 12px 0 6px; }
+  .welcome p { color: #8b93a7; font-size: 14px; margin: 0 0 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 999px; padding: 9px 14px; font-size: 13px; cursor: pointer;
+  }
+  .chip:active { background: rgba(255,255,255,.14); }
+  footer {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(14,17,27,.92);
+    border-top: 1px solid rgba(255,255,255,.08);
+  }
+  .composer {
+    display: flex; gap: 8px; align-items: flex-end;
+  }
+  #input {
+    flex: 1; resize: none; max-height: 130px; min-height: 44px;
+    background: rgba(255,255,255,.07); color: #e9ecf5;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 14px;
+    padding: 11px 13px; font: inherit; font-size: 15px; line-height: 1.4;
+    outline: none;
+  }
+  #input:focus { border-color: rgba(124,92,255,.7); }
+  #send {
+    width: 46px; height: 46px; border-radius: 14px; border: 0; flex: 0 0 auto;
+    background: linear-gradient(135deg,#7c5cff,#22d3ee); color: #fff;
+    font-size: 19px; cursor: pointer; display: grid; place-items: center;
+    box-shadow: 0 4px 16px rgba(124,92,255,.4);
+  }
+  #send:disabled { opacity: .45; box-shadow: none; }
+  .err {
+    align-self: center; max-width: 86%; text-align: center;
+    font-size: 13px; color: #ffb4b4; background: rgba(255,80,80,.1);
+    border: 1px solid rgba(255,80,80,.25); border-radius: 12px; padding: 8px 12px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">✦</div>
+  <div class="title">Chat IA<small>feito com Puter.js</small></div>
+  <div class="grow"></div>
+  <button class="login-btn" id="loginBtn" style="display:none">Entrar</button>
+  <button class="icon-btn" id="newBtn" title="Nova conversa">✚</button>
+</header>
+
+<div class="model-row">
+  <label for="model">Modelo</label>
+  <select id="model">
+    <option value="gpt-6-luna" selected>GPT 6 Luna (rapido)</option>
+    <option value="gpt-6.1-sol">GPT 6.1 Sol</option>
+    <option value="gpt-6.3-astra">GPT 6.3 Astra</option>
+    <option value="gemini-3.5-flash-lite">Gemini Flash Lite</option>
+    <option value="claude-sonnet-5-5">Claude Sonnet</option>
+    <option value="deepseek-chat">DeepSeek</option>
+  </select>
+</div>
+
+<main id="chat"></main>
+
+<footer>
+  <div class="composer">
+    <textarea id="input" rows="1" placeholder="Pergunte alguma coisa..."></textarea>
+    <button id="send" title="Enviar">➤</button>
+  </div>
+</footer>
+
+<script src="https://js.puter.com/v2/"></script>
+<script>
+(() => {
+  const chatEl = document.getElementById('chat');
+  const inputEl = document.getElementById('input');
+  const sendEl = document.getElementById('send');
+  const modelEl = document.getElementById('model');
+  const loginBtn = document.getElementById('loginBtn');
+  const newBtn = document.getElementById('newBtn');
+
+  const SYS = { role: 'system', content: 'Voce e um assistente util e amigavel. Responda em portugues do Brasil, claro e direto.' };
+  let history = [];
+  let busy = false;
+
+  const KEY = 'puter_chat_v1';
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ history, model: modelEl.value })); } catch (e) {}
+  }
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (d) {
+        if (Array.isArray(d.history)) history = d.history;
+        if (d.model) modelEl.value = d.model;
+      }
+    } catch (e) {}
+  }
+
+  function esc(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function fmt(raw) {
+    let s = esc(raw);
+    const blocks = [];
+    s = s.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+      blocks.push('<pre><code>' + code.replace(/\n$/, '') + '</code></pre>');
+      return '\u0000' + (blocks.length - 1) + '\u0000';
+    });
+    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|\n)#{1,3}\s+(.+)/g, '$1<strong>$2</strong>');
+    s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
+    return s;
+  }
+
+  function hideWelcome() {
+    const w = chatEl.querySelector('.welcome');
+    if (w) w.remove();
+  }
+  function showWelcome() {
+    chatEl.innerHTML = '';
+    const w = document.createElement('div');
+    w.className = 'welcome';
+    w.innerHTML = `
+      <div class="logo" style="margin:0 auto;width:52px;height:52px;font-size:26px;border-radius:16px">✦</div>
+      <h1>Oi! No que posso ajudar?</h1>
+      <p>Chat com IA de verdade, sem chave de API. Escolha um modelo em cima.</p>
+      <div class="chips">
+        <button class="chip">Me conta uma curiosidade</button>
+        <button class="chip">Resolve uma conta</button>
+        <button class="chip">Escreve uma historia curta</button>
+        <button class="chip">Me da uma ideia de video</button>
+      </div>`;
+    w.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+      inputEl.value = c.textContent;
+      autosize();
+      send();
+    }));
+    chatEl.appendChild(w);
+  }
+  function addMsg(role, text) {
+    hideWelcome();
+    const row = document.createElement('div');
+    row.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+    if (role !== 'user') {
+      const av = document.createElement('div');
+      av.className = 'avatar';
+      av.textContent = '✦';
+      row.appendChild(av);
+    }
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    b.innerHTML = fmt(text || '');
+    row.appendChild(b);
+    chatEl.appendChild(row);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return b;
+  }
+  function addErr(text) {
+    const e = document.createElement('div');
+    e.className = 'err';
+    e.textContent = text;
+    chatEl.appendChild(e);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+  function renderAll() {
+    chatEl.innerHTML = '';
+    if (!history.length) { showWelcome(); return; }
+    for (const m of history) {
+      if (m.role === 'user' || m.role === 'assistant') addMsg(m.role, m.content);
+    }
+  }
+
+  async function send() {
+    if (busy) return;
+    const text = inputEl.value.trim();
+    if (!text) return;
+    if (typeof puter === 'undefined') {
+      addErr('Nao carregou o Puter.js. Confira a internet.');
+      return;
+    }
+    inputEl.value = '';
+    autosize();
+    addMsg('user', text);
+    history.push({ role: 'user', content: text });
+    save();
+
+    busy = true;
+    sendEl.disabled = true;
+    const bubble = addMsg('assistant', '');
+    bubble.classList.add('typing');
+    bubble.textContent = '';
+
+    let acc = '';
+    try {
+      const msgs = [SYS, ...history];
+      const resp = await puter.ai.chat(msgs, { model: modelEl.value, stream: true });
+      for await (const part of resp) {
+        const t = part && (part.text || (part.message && part.message.content)) || '';
+        if (t) {
+          acc += typeof t === 'string' ? t : (Array.isArray(t) ? t.map(x => x.text || '').join('') : '');
+          bubble.innerHTML = fmt(acc);
+          chatEl.scrollTop = chatEl.scrollHeight;
+        }
+      }
+      if (!acc.trim()) throw new Error('Resposta vazia');
+      bubble.classList.remove('typing');
+      history.push({ role: 'assistant', content: acc });
+      save();
+      refreshLogin();
+    } catch (err) {
+      bubble.closest('.msg').remove();
+      const msg = (err && (err.message || err.error && (err.error.message || err.error))) || String(err);
+      const low = String(msg).toLowerCase();
+      if (/auth|sign|login|permission|401|403|account/.test(low)) {
+        addErr('Esse modelo pede login. Toca em Entrar (ou tente outro modelo).');
+        loginBtn.style.display = '';
+        refreshLogin();
+      } else {
+        history.pop();
+        addErr('Nao deu: ' + String(msg).slice(0, 180));
+      }
+      save();
+    } finally {
+      busy = false;
+      sendEl.disabled = false;
+      inputEl.focus();
+    }
+  }
+
+  async function refreshLogin() {
+    try {
+      if (typeof puter !== 'undefined' && puter.auth) {
+        const signed = await puter.auth.isSignedIn();
+        loginBtn.style.display = signed ? 'none' : '';
+        if (signed) {
+          try { const u = await puter.auth.getUser(); if (u && u.username) loginBtn.textContent = u.username; } catch (e) {}
+        }
+      } else {
+        loginBtn.style.display = '';
+      }
+    } catch (e) { loginBtn.style.display = ''; }
+  }
+  loginBtn.addEventListener('click', async () => {
+    try {
+      await puter.auth.signIn();
+      refreshLogin();
+    } catch (e) { addErr('Nao deu para entrar'); }
+  });
+
+  function autosize() {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(130, inputEl.scrollHeight) + 'px';
+  }
+  inputEl.addEventListener('input', autosize);
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      send();
+    }
+  });
+  sendEl.addEventListener('click', send);
+  modelEl.addEventListener('change', save);
+  newBtn.addEventListener('click', () => {
+    if (busy) return;
+    history = [];
+    save();
+    showWelcome();
+  });
+
+  load();
+  renderAll();
+  refreshLogin();
+  window.__app = { get history() { return history; }, send };
+})();
+</script>
+</body>
+</html>
